@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Check - Smart IELTS Portal (CBT Simulator)</title>
+    <style>
+        :root {
+            --primary-color: #d32f2f;
+            --dev-color: #2c3e50;
+            --cbt-header: #f2f2f2;
+            --cbt-footer: #2b2b2b;
+            --cbt-passage-bg: #ffffff;
+            --cbt-question-bg: #fafafa;
+            --cbt-border: #d0d0d0;
+            --text-color: #000000;
+        }
+
+        ::selection { background-color: #fce28b; color: #000; }
+
+        body { font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; margin: 0; padding: 0; background-color: #ececec; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+        .tab-navigation { display: flex; background-color: #fff; border-bottom: 2px solid var(--primary-color); padding: 0 20px; flex-shrink: 0;}
+        .tab-button { padding: 10px 25px; cursor: pointer; border: none; background: none; font-size: 14px; font-weight: bold; color: #555; transition: 0.3s; }
+        .tab-button.active { color: var(--primary-color); border-bottom: 3px solid var(--primary-color); }
+        .tab-content { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+        .tab-content.active { display: flex; }
+        
+        .cbt-header { background-color: var(--cbt-header); padding: 10px 30px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--cbt-border); z-index: 10; flex-shrink: 0;}
+        .cbt-header h2 { margin: 0; font-size: 20px; font-weight: normal; color: #333; display: flex; align-items: center;}
+        .cbt-header h2::before { content: "📋"; margin-right: 10px; font-size: 24px; }
+        
+        .timer { font-size: 22px; font-weight: bold; background-color: transparent; color: #000; padding: 0; display: flex; align-items: center; letter-spacing: 1px;}
+        .timer::before { content: "⏱"; margin-right: 8px; font-weight: normal;}
+
+        .user-sub-nav { display: flex; background-color: var(--cbt-footer); justify-content: center; padding: 12px 0; flex-shrink: 0; align-items: center; gap: 15px;}
+        .user-sub-btn { padding: 10px 30px; cursor: pointer; border: 1px solid #555; background-color: #444; color: #fff; font-size: 16px; border-radius: 0; transition: 0.2s;}
+        .user-sub-btn:hover { background-color: #555; }
+        .user-sub-btn.active { background-color: #fff; color: #000; border: 1px solid #fff; font-weight: bold; }
+        
+        .dev-sub-nav { display: flex; background-color: #e0e0e0; justify-content: center; padding: 5px 0; flex-shrink: 0;}
+        .dev-sub-btn { padding: 8px 20px; margin: 0 5px; cursor: pointer; border: none; background-color: #cfd8dc; color: #333; font-weight: bold; border-radius: 4px; font-size: 14px;}
+        .dev-sub-btn.active { background-color: var(--dev-color); color: white; }
+        .btn-guide { background-color: #f39c12 !important; color: white !important; }
+        .btn-guide.active { background-color: #d68910 !important; border: 2px solid #fff; }
+        
+        .sub-content { display: none; flex: 1; overflow: hidden; width: 100%; }
+        #user-view .sub-content.active { display: flex; flex-direction: column; }
+        
+        .user-main { display: flex; flex: 1; padding: 0; gap: 0; overflow: hidden; box-sizing: border-box; background: #fff;}
+        .passage-section { background-color: var(--cbt-passage-bg); flex: 1; padding: 40px 50px; overflow-y: auto; border-right: 4px solid #e0e0e0; scroll-behavior: smooth;}
+        .question-section { background-color: var(--cbt-question-bg); flex: 1; padding: 40px 50px; overflow-y: auto;}
+
+        .passage-section h2 { text-align: center; font-size: 24px; margin-bottom: 25px; margin-top: 0;}
+        .passage-section p { font-size: 16px; line-height: 1.6; margin-bottom: 15px; color: #111; text-align: left; }
+        
+        .question-item { margin-bottom: 25px; padding: 0; border: none; background-color: transparent;}
+        .question-item p { margin: 0 0 12px 0; font-size: 16px; line-height: 1.5;}
+        .radio-group { display: flex; flex-direction: column; gap: 10px; margin-left: 20px; }
+        .radio-group label { cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 16px; }
+        
+        .section-header { background: #f0f0f0; padding: 12px 15px; border-left: 5px solid #888; font-size: 15px; font-weight: bold; margin-top: 35px; margin-bottom: 20px; color: #333; text-transform: uppercase; letter-spacing: 0.5px;}
+        .matching-option { background-color: #fff; padding: 10px 15px; margin-bottom: 5px; border: 1px solid var(--cbt-border); font-size: 16px; }
+
+        input[type="text"] { padding: 8px 10px; border: 1px solid #777; border-radius: 0; box-sizing: border-box; font-family: Arial, sans-serif; font-size: 16px; outline: none;}
+        input[type="text"]:focus { border: 2px solid #333; background-color: #fffcf0;}
+        
+        .ielts-table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 15px; background: #fff;}
+        .ielts-table td, .ielts-table th { border: 1px solid #555; padding: 12px; text-align: left; vertical-align: middle;}
+        .ielts-table tr:first-child td, .ielts-table th { background-color: #e5e5e5; font-weight: bold; text-align: center;}
+
+        #dev-panels-container { flex: 1; overflow-y: auto; width: 100%; } 
+        #dev-panels-container .sub-content.active { display: block; } 
+        .dev-container { padding: 30px; max-width: 1000px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+        .smart-textarea { height: 280px; background-color: #fff; border-left: 5px solid var(--dev-color); line-height: 1.6; padding: 15px; width:100%; font-family: monospace;}
+        .answer-textarea { height: 120px; background-color: #fff; border-left: 5px solid #27ae60; line-height: 1.6; padding: 15px; width:100%; font-family: monospace;}
+        .explanation-textarea { height: 150px; background-color: #fff; border-left: 5px solid #3498db; line-height: 1.6; padding: 15px; width:100%; font-family: monospace; }
+        .btn-save { background-color: var(--dev-color); color: white; padding: 15px 25px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; width: 100%; font-weight: bold; margin-top: 10px; }
+        
+        .format-toolbar { display: flex; gap: 5px; background: #e9ecef; padding: 8px 10px; border: 1px solid #ccc; border-bottom: none; border-radius: 5px 5px 0 0; margin-top: 15px; flex-wrap: wrap; }
+        .format-btn { padding: 6px 10px; cursor: pointer; border: 1px solid #ccc; background: white; border-radius: 3px; font-size: 14px; color: #333; transition: 0.2s; font-weight: bold;}
+        .format-btn:hover { background: #d0d0d0; }
+        .passage-textarea { border-radius: 0 0 5px 5px !important; border-top: none !important; margin-top: 0 !important; margin-bottom: 15px !important;}
+
+        .correct-box { border-left: 5px solid #27ae60 !important; background-color: #f1fdf5 !important; border-color: #c3e6cb !important;}
+        .wrong-box { border-left: 5px solid #e74c3c !important; background-color: #fdf1f0 !important; border-color: #f5c6cb !important;}
+        .feedback { font-weight: bold; display: none; margin-top: 10px; font-size: 14px;}
+        .text-correct { color: #27ae60; }
+        .text-wrong { color: #e74c3c; }
+        
+        .explanation-box {
+            margin-top: 12px;
+            padding: 12px 15px;
+            background-color: #f4f9fd;
+            border-left: 4px solid #3498db;
+            font-size: 14px;
+            color: #2c3e50;
+            font-weight: normal;
+            display: block;
+            text-align: left;
+            line-height: 1.6;
+            border-radius: 0 4px 4px 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        #global-score-board { display: none; background-color: #00508f; color: white; padding: 15px; text-align: center; font-size: 22px; font-weight:bold; margin: 0;}
+        .btn-submit-all { background-color: #00508f; color: white; border: none; padding: 15px 30px; border-radius: 4px; cursor: pointer; margin-top: 30px; margin-bottom: 20px; font-weight: bold; font-size:16px; float: right; transition: 0.2s;}
+
+        .source-highlight { transition: background-color 0.8s ease-out, outline 0.8s ease-out; border-radius: 3px; }
+        .source-highlight.active-highlight { background-color: #fce28b; outline: 2px solid #e1b400; color: #000; }
+        .btn-show-source { background-color: #2980b9; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; margin-top: 10px; font-weight: bold; display: inline-flex; align-items: center;}
+    </style>
+</head>
+<body>
+
+    <div class="tab-navigation">
+        <button class="tab-button active" onclick="openTab(event, 'user-view')">Simulasi Ujian User</button>
+        <button class="tab-button" onclick="openTab(event, 'dev-view')">Panel Developer</button>
+    </div>
+
+    <div id="user-view" class="tab-content active">
+        <div id="global-score-board"></div>
+        <header class="cbt-header">
+            <h2>Reading</h2>
+            <div class="timer" id="time">60:00</div>
+        </header>
+
+        <div id="user-part-1" class="sub-content active">
+            <div class="user-main">
+                <div class="passage-section">
+                    <h2 id="display-title-1">Passage 1 Title</h2>
+                    <div id="display-passage-1"></div>
+                </div>
+                <div class="question-section">
+                    <div id="display-questions-1"></div>
+                    <button class="btn-submit-all" onclick="submitAnswers()">Finish Test</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="user-part-2" class="sub-content">
+            <div class="user-main">
+                <div class="passage-section">
+                    <h2 id="display-title-2">Passage 2 Title</h2>
+                    <div id="display-passage-2"></div>
+                </div>
+                <div class="question-section">
+                    <div id="display-questions-2"></div>
+                    <button class="btn-submit-all" onclick="submitAnswers()">Finish Test</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="user-part-3" class="sub-content">
+            <div class="user-main">
+                <div class="passage-section">
+                    <h2 id="display-title-3">Passage 3 Title</h2>
+                    <div id="display-passage-3"></div>
+                </div>
+                <div class="question-section">
+                    <div id="display-questions-3"></div>
+                    <button class="btn-submit-all" onclick="submitAnswers()">Finish Test</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="user-sub-nav">
+            <button class="user-sub-btn active" onclick="openSubTab(event, 'user-part-1', 'user-sub-btn')">Part 1</button>
+            <button class="user-sub-btn" onclick="openSubTab(event, 'user-part-2', 'user-sub-btn')">Part 2</button>
+            <button class="user-sub-btn" onclick="openSubTab(event, 'user-part-3', 'user-sub-btn')">Part 3</button>
+        </div>
+    </div>
+
+    <div id="dev-view" class="tab-content">
+        <header style="background:white; padding:10px 30px; display:flex; justify-content:space-between; border-bottom:1px solid #ccc;">
+            <h2 style="color: var(--dev-color); margin:0;">Quick Check | Content Manager</h2>
+            <button class="btn-save" style="width:auto; margin:0; padding: 10px 20px;" onclick="updateUserView()">🔄 Update Tampilan Ujian</button>
+        </header>
+
+        <div class="dev-sub-nav">
+            <button class="dev-sub-btn active" onclick="openSubTab(event, 'dev-part-1', 'dev-sub-btn')">Edit Passage 1</button>
+            <button class="dev-sub-btn" onclick="openSubTab(event, 'dev-part-2', 'dev-sub-btn')">Edit Passage 2</button>
+            <button class="dev-sub-btn" onclick="openSubTab(event, 'dev-part-3', 'dev-sub-btn')">Edit Passage 3</button>
+            <button class="dev-sub-btn btn-guide" onclick="openSubTab(event, 'dev-guide', 'dev-sub-btn')">📖 Panduan Format Soal</button>
+        </div>
+        
+        <p id="status-msg" style="color: green; display: none; text-align: center; font-weight: bold; background:#e8f5e9; padding:10px; margin:0;">✅ Semua Passage Berhasil Diperbarui!</p>
+        <div id="dev-panels-container"></div>
+    </div>
+
+    <script>
+        function openTab(evt, tabName) {
+            document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+            document.querySelectorAll(".tab-button").forEach(b => b.classList.remove("active"));
+            document.getElementById(tabName).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        function openSubTab(evt, tabName, btnClass) {
+            const parent = document.getElementById(tabName).parentElement;
+            parent.querySelectorAll(".sub-content").forEach(c => c.classList.remove("active"));
+            parent.parentElement.querySelectorAll(`.${btnClass}`).forEach(b => b.classList.remove("active"));
+            document.getElementById(tabName).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        function formatText(areaId, openTag, closeTag) {
+            const textArea = document.getElementById(areaId);
+            const start = textArea.selectionStart;
+            const end = textArea.selectionEnd;
+            const text = textArea.value;
+            textArea.value = text.substring(0, start) + openTag + text.substring(start, end) + closeTag + text.substring(end);
+            textArea.focus();
+        }
+
+        function formatSource(p) {
+            const qNum = prompt("Tandai lokasi jawaban untuk soal nomor berapa? (contoh: 1)");
+            if (qNum) formatText(`input-passage-${p}`, `<span id="source-${p}_${qNum.trim()}" class="source-highlight">`, `</span>`);
+        }
+
+        function scrollToSource(uniqueID) {
+            const el = document.getElementById(`source-${uniqueID}`);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.add('active-highlight');
+                setTimeout(() => el.classList.remove('active-highlight'), 2500);
+            } else {
+                alert("Lokasi jawaban belum ditandai di teks passage.");
+            }
+        }
+
+        const devContainer = document.getElementById('dev-panels-container');
+        for(let p=1; p<=3; p++) {
+            devContainer.innerHTML += `
+            <div id="dev-part-${p}" class="sub-content ${p===1 ? 'active' : ''}">
+                <div class="dev-container">
+                    <input type="text" id="input-title-${p}" placeholder="Judul Passage ${p}" value="Title ${p}">
+                    
+                    <div class="format-toolbar">
+                        <button class="format-btn" title="Bold" onclick="formatText('input-passage-${p}', '<b>', '</b>')">B</button>
+                        <button class="format-btn" title="Italic" onclick="formatText('input-passage-${p}', '<i>', '</i>')">I</button>
+                        <button class="format-btn" title="Align Left" onclick="formatText('input-passage-${p}', '<div style=\\'text-align:left\\'>', '</div>')">L</button>
+                        <button class="format-btn" title="Align Center" onclick="formatText('input-passage-${p}', '<div style=\\'text-align:center\\'>', '</div>')">C</button>
+                        <button class="format-btn" title="Align Right" onclick="formatText('input-passage-${p}', '<div style=\\'text-align:right\\'>', '</div>')">R</button>
+                        <button class="format-btn" title="Justify" onclick="formatText('input-passage-${p}', '<div style=\\'text-align:justify\\'>', '</div>')">J</button>
+                        <button class="format-btn" onclick="formatSource('${p}')" style="color:red; margin-left:10px;">📍 Tandai Lokasi Jawaban</button>
+                    </div>
+                    <textarea id="input-passage-${p}" class="passage-textarea" style="height:150px" placeholder="Teks Passage..."></textarea>
+                    
+                    <div class="format-toolbar">
+                        <button class="format-btn" onclick="formatText('input-magic-questions-${p}', '<b>', '</b>')">B</button>
+                        <button class="format-btn" onclick="formatText('input-magic-questions-${p}', '<i>', '</i>')">I</button>
+                        <button class="format-btn" onclick="formatText('input-magic-questions-${p}', '<div style=\\'text-align:left\\'>', '</div>')">L</button>
+                        <button class="format-btn" onclick="formatText('input-magic-questions-${p}', '<div style=\\'text-align:center\\'>', '</div>')">C</button>
+                        <button class="format-btn" onclick="formatText('input-magic-questions-${p}', '<div style=\\'text-align:right\\'>', '</div>')">R</button>
+                        <button class="format-btn" onclick="formatText('input-magic-questions-${p}', '<div style=\\'text-align:justify\\'>', '</div>')">J</button>
+                    </div>
+                    <textarea id="input-magic-questions-${p}" class="smart-textarea" placeholder="Soal... (Gunakan // untuk Tabel)"></textarea>
+                    
+                    <textarea id="input-answer-key-${p}" class="answer-textarea" placeholder="Kunci Jawaban..."></textarea>
+                    <textarea id="input-explanation-${p}" class="explanation-textarea" placeholder="Pembahasan..."></textarea>
+                </div>
+            </div>`;
+        }
+
+        // TAMBAHAN: TAB PANDUAN (GUIDE)
+        devContainer.innerHTML += `
+        <div id="dev-guide" class="sub-content">
+            <div class="dev-container" style="max-width: 900px; padding-top: 10px;">
+                <div style="background: #fff; padding: 25px; border-radius: 5px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-top: 5px solid #f39c12;">
+                    <h2 style="color: #d35400; margin-top: 0;">📖 Panduan Format Soal Otomatis</h2>
+                    <p style="font-size: 15px; color: #444; line-height: 1.6;">Sistem <em>Smart IELTS Portal</em> mendeteksi soal berdasarkan teks yang Anda ketik di kolom <strong>Soal...</strong>. Gunakan aturan penulisan (<em>syntax</em>) di bawah ini agar soal dapat dikonversi menjadi antarmuka ujian interaktif secara otomatis.</p>
+                    
+                    <table class="ielts-table">
+                        <tr>
+                            <th style="width: 25%">Tipe Soal</th>
+                            <th style="width: 75%">Cara Penulisan di Kolom "Soal..."</th>
+                        </tr>
+                        <tr>
+                            <td><strong>Isian Singkat</strong><br><span style="font-size:12px; color:#666;">(Short Answer)</span></td>
+                            <td>Ketik angka soal, titik, teks soal, dan gunakan garis bawah (<code>_</code>) untuk kotak jawaban.<br>
+                            <pre style="background:#f4f4f4; padding:8px; border-radius:4px; margin:5px 0;">1. The main cause of the problem is _____</pre></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Pilihan Ganda</strong><br><span style="font-size:12px; color:#666;">(Multiple Choice)</span></td>
+                            <td>Ketik angka soal di baris pertama. Di baris berikutnya, ketik opsi menggunakan huruf besar (A, B, C, dst) diikuti titik.<br>
+<pre style="background:#f4f4f4; padding:8px; border-radius:4px; margin:5px 0;">2. What is the author's main idea?
+A. First option
+B. Second option
+C. Third option</pre></td>
+                        </tr>
+                        <tr>
+                            <td><strong>True / False / Not Given</strong></td>
+                            <td>Sertakan kata <code>TRUE</code> atau <code>FALSE</code> atau <code>NOT GIVEN</code> secara eksplisit di dalam baris teks soal.<br>
+                            <pre style="background:#f4f4f4; padding:8px; border-radius:4px; margin:5px 0;">3. The sky is always blue. TRUE</pre></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Yes / No / Not Given</strong></td>
+                            <td>Sertakan kata <code>YES</code> atau <code>NO</code> secara eksplisit di dalam baris teks soal.<br>
+                            <pre style="background:#f4f4f4; padding:8px; border-radius:4px; margin:5px 0;">4. The project was successful. YES</pre></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Summary / Paragraf Rumpang</strong></td>
+                            <td>Ketik paragraf panjang seperti biasa. Sisipkan angka dan garis bawah di tengah kalimat.<br>
+                            <pre style="background:#f4f4f4; padding:8px; border-radius:4px; margin:5px 0;">Corvids have challenged assumptions. Experiments show they have delayed 5. ______ choosing to keep a tool rather than eat.</pre></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Soal Tabel</strong><br><span style="font-size:12px; color:#666;">(Table Completion)</span></td>
+                            <td>Gunakan garis miring ganda (<code>//</code>) untuk memisahkan setiap kolom tabel.<br>
+<pre style="background:#f4f4f4; padding:8px; border-radius:4px; margin:5px 0;">Species // Characteristic // Location
+Raven // Very smart // 6. _____
+Crow // Can use tools // Forest</pre></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Matching Features</strong><br><span style="font-size:12px; color:#666;">(Pilihan Drop/Romawi)</span></td>
+                            <td>Gunakan angka romawi kecil (i, ii, iii) atau huruf kapital sendiri (A, B) diikuti titik.<br>
+<pre style="background:#f4f4f4; padding:8px; border-radius:4px; margin:5px 0;">A. Option One
+B. Option Two
+i. This is a roman detail</pre></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Heading Judul</strong></td>
+                            <td>Awali baris dengan kata <code>Question</code> (atau Questions 1-5).<br>
+                            <pre style="background:#f4f4f4; padding:8px; border-radius:4px; margin:5px 0;">Questions 1 - 5</pre></td>
+                        </tr>
+                    </table>
+
+                    <h3 style="color: #27ae60; margin-top: 25px;">Kunci Jawaban & Pembahasan</h3>
+                    <p style="font-size: 15px; color: #444;">Untuk kolom <strong>Kunci Jawaban</strong> dan <strong>Pembahasan</strong>, Anda hanya perlu menuliskan angka soal diikuti dengan isinya. Huruf besar/kecil tidak berpengaruh pada sistem grading.</p>
+                    <div style="display:flex; gap:20px;">
+                        <div style="flex:1;">
+                            <strong>Contoh Kunci Jawaban:</strong>
+<pre style="background: #e8f5e9; padding: 10px; border-radius: 4px; border-left: 4px solid #27ae60;">1. a
+2. true
+3. tools
+4. not given</pre>
+                        </div>
+                        <div style="flex:1;">
+                            <strong>Contoh Pembahasan:</strong>
+<pre style="background: #e3f2fd; padding: 10px; border-radius: 4px; border-left: 4px solid #3498db;">1. Penjelasan jawaban nomor 1
+2. Di paragraf kedua baris 4 disebutkan...
+3. Ini adalah penjelasan...
+Bisa menggunakan beberapa baris.</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        `;
+
+        let globalAnswerKey = {}; 
+        let globalExplanations = {}; 
+        let timerInterval;
+
+        function updateUserView() {
+            document.getElementById('global-score-board').style.display = 'none';
+            globalAnswerKey = {};
+            globalExplanations = {};
+
+            for(let p=1; p<=3; p++) {
+                document.getElementById(`display-title-${p}`).innerText = document.getElementById(`input-title-${p}`).value;
+                document.getElementById(`display-passage-${p}`).innerHTML = document.getElementById(`input-passage-${p}`).value.replace(/\n/g, '<br>');
+
+                document.getElementById(`input-answer-key-${p}`).value.split('\n').forEach(l => {
+                    let m = l.match(/^(\d+)[\.\)]?\s+(.*)/);
+                    if(m) globalAnswerKey[`${p}_${m[1]}`] = m[2].trim().toLowerCase();
+                });
+
+                let currentExpNum = null;
+                document.getElementById(`input-explanation-${p}`).value.split('\n').forEach(l => {
+                    let m = l.match(/^(\d+)[\.\)]?\s+(.*)/);
+                    if(m) { currentExpNum = `${p}_${m[1]}`; globalExplanations[currentExpNum] = m[2].trim(); }
+                    else if(currentExpNum && l.trim()) globalExplanations[currentExpNum] += "<br>" + l.trim();
+                });
+
+                const lines = document.getElementById(`input-magic-questions-${p}`).value.split('\n');
+                let html = '';
+                let inTable = false;
+                let currentQuestionNum = '';
+                let tfngModeType = '';
+
+                for (let line of lines) {
+                    let rawLine = line.trim();
+                    if (!rawLine) continue;
+
+                    if (rawLine.includes(' // ')) {
+                        if (!inTable) { inTable = true; html += `<table class="ielts-table">`; }
+                        html += `<tr>`;
+                        rawLine.split(' // ').forEach(cell => {
+                            let cellText = cell.trim();
+                            if (cellText.includes('_')) {
+                                cellText = cellText.replace(/(\d+)[\.\s]*_+/g, (m, qn) => {
+                                    let uid = `${p}_${qn}`;
+                                    return `<span id="q-container-${uid}"><strong>${qn}.</strong> <input type="text" name="q_${uid}" style="width:100px"><span id="feedback-${uid}" class="inline-fb"></span></span>`;
+                                });
+                            }
+                            html += `<td>${cellText}</td>`;
+                        });
+                        html += `</tr>`;
+                        continue;
+                    } else if (inTable) { inTable = false; html += `</table>`; }
+
+                    if (rawLine.toLowerCase().includes('question')) { 
+                        html += `<h3 class="section-header">${rawLine}</h3>`; 
+                        tfngModeType = ''; 
+                        continue; 
+                    }
+                    
+                    if (rawLine.includes('TRUE') || rawLine.includes('FALSE')) {
+                        tfngModeType = 'TFNG';
+                    } else if (rawLine.includes('YES') || (rawLine.includes('NO') && !rawLine.includes('NOT'))) {
+                        tfngModeType = 'YNNG';
+                    } else if (rawLine.includes('NOT GIVEN') && !tfngModeType) {
+                        tfngModeType = 'TFNG';
+                    }
+
+                    let qMatch = rawLine.match(/^(?:<[^>]+>)*(\d+)[\.\)]?\s+(.*)/);
+                    if (qMatch && !rawLine.includes('<b>')) {
+                        currentQuestionNum = qMatch[1];
+                        let uid = `${p}_${currentQuestionNum}`;
+                        html += `<div class="question-item" id="q-container-${uid}">`;
+                        if (rawLine.includes('_')) {
+                            html += `<p><strong>${currentQuestionNum}.</strong> ${qMatch[2].replace(/_+/g, `<input type="text" name="q_${uid}" style="width:140px">`)}</p>`;
+                        } else if (tfngModeType) {
+                            let o1 = tfngModeType === 'TFNG' ? 'True' : 'Yes';
+                            let o2 = tfngModeType === 'TFNG' ? 'False' : 'No';
+                            html += `<p><strong>${currentQuestionNum}.</strong> ${qMatch[2]}</p>
+                                     <div class="radio-group">
+                                        <label><input type="radio" name="q_${uid}" value="${o1}"> ${o1}</label>
+                                        <label><input type="radio" name="q_${uid}" value="${o2}"> ${o2}</label>
+                                        <label><input type="radio" name="q_${uid}" value="Not Given"> Not Given</label>
+                                     </div>`;
+                        } else {
+                            html += `<p><strong>${currentQuestionNum}.</strong> ${qMatch[2]} <input type="text" name="q_${uid}" style="width:60px"></p><div class="radio-group" id="mcq-${uid}"></div>`;
+                        }
+                        html += `<div class="feedback" id="feedback-${uid}"></div></div>`;
+                        continue;
+                    }
+
+                    let optMatch = rawLine.match(/^([A-Z])[\.\)]\s+(.*)/i);
+                    if (optMatch && currentQuestionNum) {
+                        let uid = `${p}_${currentQuestionNum}`;
+                        let opt = `<label><input type="radio" name="q_${uid}" value="${optMatch[1]}"> <strong>${optMatch[1]}.</strong> ${optMatch[2]}</label>`;
+                        html = html.replace(`<input type="text" name="q_${uid}" style="width:60px">`, "");
+                        html = html.replace(`id="mcq-${uid}">`, `id="mcq-${uid}">${opt}`);
+                        continue;
+                    }
+
+                    let roman = rawLine.match(/^(i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii)[\.\)]?\s+(.*)/i);
+                    let pool = rawLine.match(/^([A-Z])\s+(.*)/);
+                    if (roman) html += `<div class="matching-option"><strong>${roman[1]}</strong>. ${roman[2]}</div>`;
+                    else if (pool) html += `<div class="matching-option"><strong>${pool[1]}</strong>. ${pool[2]}</div>`;
+                    else {
+                        let parsedLine = rawLine;
+                        if (parsedLine.includes('_')) {
+                            parsedLine = parsedLine.replace(/(\d+)[\.\s]*_+/g, (m, qn) => {
+                                let uid = `${p}_${qn}`;
+                                // Menggunakan padding & height kecil khusus untuk kotak input di dalam teks agar tidak merusak jarak baris kalimat
+                                return `<span id="q-container-${uid}" style="display:inline-block; margin: 0 4px;"><strong>${qn}.</strong> <input type="text" name="q_${uid}" style="width:130px; padding: 4px 8px; height: 30px;"><span id="feedback-${uid}" class="feedback"></span></span>`;
+                            });
+                        }
+                        // Mengembalikan line-height menjadi normal (1.6)
+                        html += `<p style="line-height: 1.6; margin-bottom: 15px;">${parsedLine}</p>`;
+                    }
+                }
+                document.getElementById(`display-questions-${p}`).innerHTML = html;
+            }
+            startTimer();
+        }
+
+        function submitAnswers() {
+            let score = 0;
+            let total = Object.keys(globalAnswerKey).length;
+            clearInterval(timerInterval);
+
+            for (let uid in globalAnswerKey) {
+                let correct = globalAnswerKey[uid];
+                let user = "";
+                let radio = document.querySelector(`input[name="q_${uid}"]:checked`);
+                let text = document.querySelector(`input[name="q_${uid}"][type="text"]`);
+                if (radio) user = radio.value.trim().toLowerCase();
+                else if (text) user = text.value.trim().toLowerCase();
+
+                let container = document.getElementById(`q-container-${uid}`);
+                let fb = document.getElementById(`feedback-${uid}`);
+                if (!container || !fb) continue;
+
+                let expHTML = globalExplanations[uid] ? `<div class="explanation-box">💡 Pembahasan: ${globalExplanations[uid]}<br><button class="btn-show-source" onclick="scrollToSource('${uid}')">📍 Lihat di Teks</button></div>` : '';
+
+                if (user === correct) { score++; container.classList.add('correct-box'); fb.innerHTML = `<span class="text-correct">✔️ Correct!</span>` + expHTML; }
+                else { container.classList.add('wrong-box'); fb.innerHTML = `<span class="text-wrong">❌ Salah. (Kunci: ${correct.toUpperCase()})</span>` + expHTML; }
+                fb.style.display = 'block';
+            }
+            let sb = document.getElementById('global-score-board');
+            sb.innerHTML = `🌟 SKOR ANDA: ${score} / ${total}`;
+            sb.style.display = 'block';
+            window.scrollTo({top:0, behavior:'smooth'});
+        }
+
+        function startTimer() {
+            let t = 3600;
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                let m = Math.floor(t/60), s = t%60;
+                document.getElementById('time').innerText = `${m<10?'0'+m:m}:${s<10?'0'+s:s}`;
+                if(--t < 0) { clearInterval(timerInterval); submitAnswers(); }
+            }, 1000);
+        }
+        window.onload = updateUserView;
+    </script>
+</body>
+</html>
